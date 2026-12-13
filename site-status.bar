@@ -1,7 +1,7 @@
-<bar protocol-version="0" version="1.0.0" id="site-status" title="Site Status · 站点状态"
-     category="developer" description="Website uptime and response-time monitor for your menu bar: add up to 8 sites, see at a glance which are up, their HTTP status and TTFB measured from a Frankfurt node, refreshed every 5 minutes. Checks run through the free public asicordx.com developer API (no key, no account); your site list is stored only on this machine. Ships with four example sites you can delete. 站点状态看板：菜单栏一眼看最多 8 个网站是否在线、HTTP 状态码和响应时间（TTFB，由法兰克福节点测量），每 5 分钟刷新。检测走 asicordx.com 免费公开 API，不用 Key 不用账号；站点列表只存在本机。自带 4 个示例站点，可删除换成自己的。"
+<bar protocol-version="0" version="1.0.1" id="site-status" title="Site Status · 站点状态"
+     category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线、HTTP 状态码和响应时间（TTFB），每 5 分钟经 asicordx.com 免费 API 从法兰克福检测，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites with HTTP status and TTFB, checked every 5 minutes via the free asicordx.com API."
      license="MIT" refresh="5m" material="glass"
-     icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTZhMzRhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTJoM2wyLTcgNC0xNCAzIDEwIDMgLTExaDQiLz48L3N2Zz4=">
+     icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTZhMzRhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTJoM2wyLTcgNC0xNCAzIDEwIDMgLTExaDQiLz48L3N2Zz4">
   <permissions>
     <network origin="https://asicordx.com" />
   </permissions>
