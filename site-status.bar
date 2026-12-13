@@ -1,0 +1,221 @@
+<bar protocol-version="0" version="1.0.0" id="site-status" title="Site Status · 站点状态"
+     category="developer" description="Website uptime and response-time monitor for your menu bar: add up to 8 sites, see at a glance which are up, their HTTP status and TTFB measured from a Frankfurt node, refreshed every 5 minutes. Checks run through the free public asicordx.com developer API (no key, no account); your site list is stored only on this machine. Ships with four example sites you can delete. 站点状态看板：菜单栏一眼看最多 8 个网站是否在线、HTTP 状态码和响应时间（TTFB，由法兰克福节点测量），每 5 分钟刷新。检测走 asicordx.com 免费公开 API，不用 Key 不用账号；站点列表只存在本机。自带 4 个示例站点，可删除换成自己的。"
+     license="MIT" refresh="5m" material="glass"
+     icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTZhMzRhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTJoM2wyLTcgNC0xNCAzIDEwIDMgLTExaDQiLz48L3N2Zz4=">
+  <permissions>
+    <network origin="https://asicordx.com" />
+  </permissions>
+  <docs><![CDATA[Site Status · 站点状态 — are your websites up, and how fast do they answer?
+
+The menu bar shows how many of your sites are up, e.g. "站点 4/4", and
+warns when one is down. The panel lists each site with a status dot, its
+HTTP status code and TTFB (time to first byte) in milliseconds, measured
+from a Frankfurt node through the free public asicordx.com developer API.
+Refreshes every 5 minutes; tap the refresh icon to check now.
+
+Add your own sites in the panel (name + URL, up to 8). The list is stored
+only in this dashboard's local storage and never uploaded. The four
+example sites ship as samples — delete them and add yours.
+
+Notes:
+- TTFB is measured from Frankfurt, so it reflects server/CDN response,
+  not your local network. A site that blocks the checker may show as
+  down even when it loads for you.
+- The public API is rate-limited; 8 sites every 5 minutes stays well
+  inside the free quota. No key or account needed.]]></docs>
+  <script apis="match-media localStorage"><![CDATA[
+// Site Status · 站点状态 for Metrix.Bar. MIT License.
+// Checks run through the free public asicordx.com TTFB API
+// (GET /api/dev/ttfb?url=...), measured from Frankfurt. Site list is
+// local-only. No key, no account.
+
+const h = (type, props, ...children) =>
+  ({type, props: props || {}, children: children.flat().filter(c => c != null && c !== false && c !== "")});
+
+const STORE_KEY = "site-status:v1";
+const API = "https://asicordx.com/api/dev/ttfb?url=";
+const MAX_SITES = 8;
+
+function uid() { return "s" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+function sampleSites() {
+  return [
+    {id: uid(), name: "asicordx 主站", url: "https://asicordx.com", sample: true},
+    {id: uid(), name: "开发者工具", url: "https://asicordx.com/dev/", sample: true},
+    {id: uid(), name: "在线工具箱", url: "https://gj.asicordx.com", sample: true},
+    {id: uid(), name: "English tools", url: "https://tool.asicordx.com", sample: true},
+  ];
+}
+
+let store = null;
+function loadStore() {
+  if (store) return store;
+  try {
+    const data = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (data && Array.isArray(data.sites)) { store = data; return store; }
+  } catch {}
+  store = {sites: sampleSites(), results: {}, checkedAt: null};
+  saveStore();
+  return store;
+}
+function saveStore() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {}
+}
+
+let inFlight = false;
+let showForm = false;
+let form = {name: "", url: ""};
+let formError = "";
+
+async function checkSite(site) {
+  try {
+    const resp = await fetch(API + encodeURIComponent(site.url));
+    const data = await resp.json();
+    if (!resp.ok || typeof data.status !== "number") {
+      return {ok: false, error: data.error || ("HTTP " + resp.status)};
+    }
+    return {ok: data.status >= 200 && data.status < 400, status: data.status,
+      ttfb: data.ttfb_ms, total: data.total_ms, tls: data.tls_version};
+  } catch (e) {
+    return {ok: false, error: String(e && e.message || e)};
+  }
+}
+
+async function run() {
+  if (inFlight) return;
+  inFlight = true;
+  const s = loadStore();
+  for (const site of s.sites) {
+    s.results[site.id] = await checkSite(site);
+    saveStore();
+    $metrix.invalidate();
+  }
+  s.checkedAt = Date.now();
+  saveStore();
+  inFlight = false;
+  $metrix.invalidate();
+}
+
+function normalizeUrl(raw) {
+  let u = (raw || "").trim();
+  if (!u) return null;
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  try {
+    const parsed = new URL(u);
+    if (!parsed.hostname.includes(".")) return null;
+    return parsed.toString();
+  } catch { return null; }
+}
+
+function addSite() {
+  const s = loadStore();
+  const url = normalizeUrl(form.url);
+  if (!url) { formError = "网址不对，填域名或完整 URL"; $metrix.invalidate(); return; }
+  if (s.sites.length >= MAX_SITES) { formError = "最多 " + MAX_SITES + " 个站点"; $metrix.invalidate(); return; }
+  if (s.sites.some(x => x.url === url)) { formError = "这个站点已经在列表里了"; $metrix.invalidate(); return; }
+  const name = form.name.trim() || new URL(url).hostname;
+  s.sites.push({id: uid(), name, url});
+  form = {name: "", url: ""};
+  formError = "";
+  showForm = false;
+  saveStore();
+  $metrix.invalidate();
+  void run();
+}
+
+function removeSite(site) {
+  const s = loadStore();
+  s.sites = s.sites.filter(x => x.id !== site.id);
+  delete s.results[site.id];
+  saveStore();
+  $metrix.invalidate();
+}
+
+function localTime(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, "0");
+  return pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+
+const text = (value, props) => h("Text", {fontSize: 12.5, ...props}, value);
+const caption = (value, props) => text(value, {fontSize: 11, textColor: "textMuted", ...props});
+const action = (label, onClick, color) =>
+  h("Text", {fontSize: 11, textColor: color || "accent", onClick}, label);
+
+function siteRow(site) {
+  const r = loadStore().results[site.id];
+  const dotColor = !r ? "#8E8E93" : r.ok ? "#16A34A" : "#DC2626";
+  const detail = !r ? "等待检测"
+    : r.ok ? ("HTTP " + r.status + " · TTFB " + r.ttfb + "ms" + (r.tls ? " · " + r.tls : ""))
+    : ("异常" + (r.status ? " HTTP " + r.status : "") + (r.error ? " · " + r.error : ""));
+  return h("Row", {key: site.id, alignItems: "center", gap: 8, paddingY: 6, paddingX: 4,
+      radius: 6, fillWidth: true, hover: {background: "surfaceHover"}, tooltip: site.url},
+    h("Box", {width: 8, height: 8, radius: 4, background: dotColor, shrink: 0}),
+    h("Column", {grow: 1, basis: 0, minWidth: 0, gap: 2},
+      h("Row", {alignItems: "center", gap: 5},
+        text(site.name, {fontWeight: 600}),
+        site.sample ? caption("示例") : null),
+      caption(detail)),
+    r && r.ok ? text(r.ttfb + "ms", {fontWeight: 600, fontFeatures: "tnum"}) : null,
+    action("删除", () => removeSite(site), "textMuted"));
+}
+
+function addForm() {
+  return h("Column", {gap: 8},
+    h("Row", {gap: 8},
+      h("Column", {grow: 1, basis: 0, gap: 4},
+        caption("名字（可空）"),
+        h("TextInput", {value: form.name, placeholder: "例如：我的博客",
+          onChange: v => { form.name = v; }})),
+      h("Column", {grow: 1, basis: 0, gap: 4},
+        caption("网址"),
+        h("TextInput", {value: form.url, placeholder: "example.com",
+          onChange: v => { form.url = v; }}))),
+    formError ? caption(formError, {textColor: "danger"}) : null,
+    h("Row", {gap: 12, alignItems: "center"},
+      action("添加", addSite),
+      action("取消", () => { showForm = false; formError = ""; $metrix.invalidate(); }, "textMuted")));
+}
+
+export default {
+  async scheduled(env) {
+    await Promise.race([run(), new Promise(r => setTimeout(r, 30000))]);
+  },
+
+  render(env) {
+    const s = loadStore();
+    if (!s.checkedAt && !inFlight) setTimeout(() => { void run(); }, 0);
+    const results = s.sites.map(site => s.results[site.id]);
+    const up = results.filter(r => r && r.ok).length;
+    const down = results.filter(r => r && !r.ok).length;
+    const trayTitle = s.sites.length ? ("站点 " + up + "/" + s.sites.length) : "站点状态";
+    return {
+      tray: {
+        title: trayTitle,
+        tooltip: trayTitle + (down ? " · " + down + " 个异常" : " · 全部正常"),
+        error: down ? down + " 个站点异常" : "",
+        menu: [
+          {label: "立即检测", onClick: () => { void run(); }},
+          {separator: true},
+          {label: "共 " + s.sites.length + " 个站点", disabled: true},
+        ],
+      },
+      panel: h("Column", {preferredWidth: 396, gap: 8, padding: 12, fillWidth: true},
+        h("Row", {alignItems: "center", gap: 6},
+          text("站点状态", {fontSize: 15, fontWeight: 700}),
+          caption(inFlight ? "检测中…" : s.checkedAt ? "更新于 " + localTime(s.checkedAt) : ""),
+          h("Spacer", {grow: 1}),
+          action("刷新", () => { void run(); })),
+        s.sites.length
+          ? h("Column", {gap: 2, fillWidth: true}, s.sites.map(siteRow))
+          : caption("还没有站点，添加第一个吧。"),
+        showForm ? addForm()
+          : s.sites.length < MAX_SITES
+            ? action("+ 添加站点", () => { showForm = true; $metrix.invalidate(); })
+            : caption("已达上限 " + MAX_SITES + " 个"),
+        h("Divider", {orientation: "horizontal"}),
+        caption("TTFB 由法兰克福节点测量 · 每 5 分钟检测 · 列表只存本机")),
+    };
+  },
+};
+  ]]></script>
+</bar>
