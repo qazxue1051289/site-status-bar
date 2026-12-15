@@ -1,28 +1,63 @@
-<bar protocol-version="0" version="1.0.1" id="site-status" title="Site Status · 站点状态"
+<bar protocol-version="0" version="1.0.2" id="site-status" title="Site Status · 站点状态"
      category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线、HTTP 状态码和响应时间（TTFB），每 5 分钟经 asicordx.com 免费 API 从法兰克福检测，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites with HTTP status and TTFB, checked every 5 minutes via the free asicordx.com API."
      license="MIT" refresh="5m" material="glass"
      icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTZhMzRhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTJoM2wyLTcgNC0xNCAzIDEwIDMgLTExaDQiLz48L3N2Zz4">
   <permissions>
     <network origin="https://asicordx.com" />
   </permissions>
-  <docs><![CDATA[Site Status · 站点状态 — are your websites up, and how fast do they answer?
+  <docs><![CDATA[站点状态 · Site Status — 你的网站还活着吗，响应快不快？
+
+菜单栏显示在线数，如「站点 4/4」；有站点异常时托盘会标红提醒。
+面板逐个列出每个站点：状态点（绿=正常、红=异常、灰=等待检测）、
+HTTP 状态码、TTFB（首字节时间，毫秒）和 TLS 版本。检测经免费公开的
+asicordx.com 开发者 API（GET /api/dev/ttfb）从法兰克福节点发起，
+每 5 分钟自动检测一次，点面板右上角「刷新」或托盘菜单「立即检测」
+可马上测。
+
+设置：在面板点「+ 添加站点」，填名字（可空，默认用域名）和网址
+（可只填域名，如 example.com，会自动补 https://），最多 8 个站点；
+每行右侧「删除」移除。自带 4 个示例站点（asicordx 主站、开发者
+工具、在线工具箱、English tools），删掉换成自己的即可。站点列表只
+存在本机看板存储里，不上传；无需账号和 Key。
+
+权限：只声明一个网络权限 https://asicordx.com，检测请求只发往
+这个域名。
+
+注意事项：
+- TTFB 是从法兰克福测的，反映服务器/CDN 响应，不是你的本地网络；
+  状态码 200–399 算正常。
+- 屏蔽检测节点的站点可能显示异常，即使你本地能打开。
+- 公开 API 有免费额度；8 个站点每 5 分钟一次，远在额度内。
+
+---
+
+Site Status · 站点状态 — are your websites up, and how fast do they answer?
 
 The menu bar shows how many of your sites are up, e.g. "站点 4/4", and
-warns when one is down. The panel lists each site with a status dot, its
-HTTP status code and TTFB (time to first byte) in milliseconds, measured
-from a Frankfurt node through the free public asicordx.com developer API.
-Refreshes every 5 minutes; tap the refresh icon to check now.
+warns when one is down. The panel lists each site with a status dot
+(green = up, red = down, gray = waiting), its HTTP status code, TTFB
+(time to first byte) in milliseconds and TLS version, measured from a
+Frankfurt node through the free public asicordx.com developer API
+(GET /api/dev/ttfb). Refreshes every 5 minutes; tap 刷新 in the panel
+or 立即检测 in the tray menu to check now.
 
-Add your own sites in the panel (name + URL, up to 8). The list is stored
-only in this dashboard's local storage and never uploaded. The four
-example sites ship as samples — delete them and add yours.
+Setup: tap "+ 添加站点" in the panel and enter a name (optional,
+defaults to the hostname) and a URL (a bare domain like example.com
+works, https:// is added for you), up to 8 sites; 删除 on a row
+removes it. Four example sites ship as samples — delete them and add
+yours. The list is stored only in this dashboard's local storage and
+never uploaded. No key or account needed.
+
+Permissions: a single network permission for https://asicordx.com;
+check requests go only to that origin.
 
 Notes:
 - TTFB is measured from Frankfurt, so it reflects server/CDN response,
-  not your local network. A site that blocks the checker may show as
-  down even when it loads for you.
+  not your local network. Status codes 200-399 count as up.
+- A site that blocks the checker may show as down even when it loads
+  for you.
 - The public API is rate-limited; 8 sites every 5 minutes stays well
-  inside the free quota. No key or account needed.]]></docs>
+  inside the free quota.]]></docs>
   <script apis="match-media localStorage"><![CDATA[
 // Site Status · 站点状态 for Metrix.Bar. MIT License.
 // Checks run through the free public asicordx.com TTFB API
