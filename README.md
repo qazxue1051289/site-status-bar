@@ -47,6 +47,8 @@ MIT
 
 ---
 
+**v1.0.3**：每行可「编辑」改名字/网址，删除需确认；8 个站点并行检测；检测失败保留上次结果并标注；面板改 solid 材质。
+
 ## English
 
 A [Metrix.Bar](https://metrix.bar/) menu-bar dashboard that watches your websites: are they up, what HTTP status do they return, and how fast do they answer (TTFB)? Monitor up to 8 sites, with the up-count always visible in the menu bar.

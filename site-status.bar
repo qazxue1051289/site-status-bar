@@ -1,6 +1,6 @@
-<bar protocol-version="0" version="1.0.2" id="site-status" title="Site Status · 站点状态"
+<bar protocol-version="0" version="1.0.3" id="site-status" title="Site Status · 站点状态"
      category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线、HTTP 状态码和响应时间（TTFB），每 5 分钟经 asicordx.com 免费 API 从法兰克福检测，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites with HTTP status and TTFB, checked every 5 minutes via the free asicordx.com API."
-     license="MIT" refresh="5m" material="glass"
+     license="MIT" refresh="5m" material="solid"
      icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTZhMzRhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTJoM2wyLTcgNC0xNCAzIDEwIDMgLTExaDQiLz48L3N2Zz4">
   <permissions>
     <network origin="https://asicordx.com" />
@@ -16,7 +16,7 @@ asicordx.com 开发者 API（GET /api/dev/ttfb）从法兰克福节点发起，
 
 设置：在面板点「+ 添加站点」，填名字（可空，默认用域名）和网址
 （可只填域名，如 example.com，会自动补 https://），最多 8 个站点；
-每行右侧「删除」移除。自带 4 个示例站点（asicordx 主站、开发者
+每行右侧「编辑」改名字/网址，「删除」需再确认一次。检测失败时保留上次结果并标注。自带 4 个示例站点（asicordx 主站、开发者
 工具、在线工具箱、English tools），删掉换成自己的即可。站点列表只
 存在本机看板存储里，不上传；无需账号和 Key。
 
@@ -43,8 +43,7 @@ or 立即检测 in the tray menu to check now.
 
 Setup: tap "+ 添加站点" in the panel and enter a name (optional,
 defaults to the hostname) and a URL (a bare domain like example.com
-works, https:// is added for you), up to 8 sites; 删除 on a row
-removes it. Four example sites ship as samples — delete them and add
+works, https:// is added for you), up to 8 sites; 编辑 on a row changes name/URL; 删除 asks to confirm. A failed check keeps the last good result, marked as such. Four example sites ship as samples — delete them and add
 yours. The list is stored only in this dashboard's local storage and
 never uploaded. No key or account needed.
 
@@ -98,6 +97,8 @@ function saveStore() {
 
 let inFlight = false;
 let showForm = false;
+let editing = null;
+let confirmDeleteId = null;
 let form = {name: "", url: ""};
 let formError = "";
 
@@ -119,11 +120,14 @@ async function run() {
   if (inFlight) return;
   inFlight = true;
   const s = loadStore();
-  for (const site of s.sites) {
-    s.results[site.id] = await checkSite(site);
+  await Promise.all(s.sites.map(async site => {
+    const r = await checkSite(site);
+    const prev = s.results[site.id];
+    // A failed check keeps the last good reading, marked stale.
+    s.results[site.id] = !r.ok && prev && prev.ok ? {...prev, stale: true, error: r.error} : r;
     saveStore();
     $metrix.invalidate();
-  }
+  }));
   s.checkedAt = Date.now();
   saveStore();
   inFlight = false;
@@ -141,14 +145,20 @@ function normalizeUrl(raw) {
   } catch { return null; }
 }
 
-function addSite() {
+function saveSite() {
   const s = loadStore();
   const url = normalizeUrl(form.url);
   if (!url) { formError = "网址不对，填域名或完整 URL"; $metrix.invalidate(); return; }
-  if (s.sites.length >= MAX_SITES) { formError = "最多 " + MAX_SITES + " 个站点"; $metrix.invalidate(); return; }
-  if (s.sites.some(x => x.url === url)) { formError = "这个站点已经在列表里了"; $metrix.invalidate(); return; }
+  if (!editing && s.sites.length >= MAX_SITES) { formError = "最多 " + MAX_SITES + " 个站点"; $metrix.invalidate(); return; }
+  if (s.sites.some(x => x.url === url && (!editing || x.id !== editing.id))) { formError = "这个站点已经在列表里了"; $metrix.invalidate(); return; }
   const name = form.name.trim() || new URL(url).hostname;
-  s.sites.push({id: uid(), name, url});
+  if (editing) {
+    if (editing.url !== url) delete s.results[editing.id];
+    editing.name = name; editing.url = url; editing.sample = false;
+    editing = null;
+  } else {
+    s.sites.push({id: uid(), name, url});
+  }
   form = {name: "", url: ""};
   formError = "";
   showForm = false;
@@ -156,11 +166,20 @@ function addSite() {
   $metrix.invalidate();
   void run();
 }
+function editSite(site) {
+  editing = site;
+  form = {name: site.name, url: site.url};
+  formError = "";
+  confirmDeleteId = null;
+  showForm = true;
+  $metrix.invalidate();
+}
 
 function removeSite(site) {
   const s = loadStore();
   s.sites = s.sites.filter(x => x.id !== site.id);
   delete s.results[site.id];
+  confirmDeleteId = null;
   saveStore();
   $metrix.invalidate();
 }
@@ -180,7 +199,8 @@ function siteRow(site) {
   const r = loadStore().results[site.id];
   const dotColor = !r ? "#8E8E93" : r.ok ? "#16A34A" : "#DC2626";
   const detail = !r ? "等待检测"
-    : r.ok ? ("HTTP " + r.status + " · TTFB " + r.ttfb + "ms" + (r.tls ? " · " + r.tls : ""))
+    : r.ok ? ("HTTP " + r.status + " · TTFB " + r.ttfb + "ms" + (r.tls ? " · " + r.tls : "")
+        + (r.stale ? " · 更新失败，显示上次" : ""))
     : ("异常" + (r.status ? " HTTP " + r.status : "") + (r.error ? " · " + r.error : ""));
   return h("Row", {key: site.id, alignItems: "center", gap: 8, paddingY: 6, paddingX: 4,
       radius: 6, fillWidth: true, hover: {background: "surfaceHover"}, tooltip: site.url},
@@ -191,7 +211,13 @@ function siteRow(site) {
         site.sample ? caption("示例") : null),
       caption(detail)),
     r && r.ok ? text(r.ttfb + "ms", {fontWeight: 600, fontFeatures: "tnum"}) : null,
-    action("删除", () => removeSite(site), "textMuted"));
+    confirmDeleteId === site.id
+      ? h("Row", {gap: 8, shrink: 0},
+          action("取消", () => { confirmDeleteId = null; $metrix.invalidate(); }, "textMuted"),
+          action("确认删除", () => removeSite(site), "danger"))
+      : h("Row", {gap: 8, shrink: 0},
+          action("编辑", () => editSite(site), "textMuted"),
+          action("删除", () => { confirmDeleteId = site.id; $metrix.invalidate(); }, "textMuted")));
 }
 
 function addForm() {
@@ -207,8 +233,8 @@ function addForm() {
           onChange: v => { form.url = v; }}))),
     formError ? caption(formError, {textColor: "danger"}) : null,
     h("Row", {gap: 12, alignItems: "center"},
-      action("添加", addSite),
-      action("取消", () => { showForm = false; formError = ""; $metrix.invalidate(); }, "textMuted")));
+      action(editing ? "保存" : "添加", saveSite),
+      action("取消", () => { showForm = false; editing = null; form = {name: "", url: ""}; formError = ""; $metrix.invalidate(); }, "textMuted")));
 }
 
 export default {
