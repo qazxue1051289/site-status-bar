@@ -1,11 +1,13 @@
-<bar protocol-version="0" version="1.0.6" id="site-status" title="Site Status · 站点状态"
+<bar protocol-version="0" version="1.0.7" id="site-status" title="Site Status · 站点状态"
      category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线和本机直测延迟，检测间隔可选（手动/1/5/15/30 分钟，默认 5 分钟），从你的电脑直接检测，可测内网 IP，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites checked directly from your computer on a selectable interval (manual/1/5/15/30 min, default 5), LAN addresses supported."
      license="MIT" refresh="1m" material="solid" open-mode="window" window-style="standard"
      icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiByeD0iNSIgZmlsbD0iIzI1NjNFQiIvPjxwYXRoIGQ9Ik00LjUgMTJoM2wxLjgtNC41IDMuNCA5IDEuOC00LjVoNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+">
   <permissions>
-    <network origin="https://asicordx.com" />
-    <network origin="https://gj.asicordx.com" />
-    <network origin="https://tool.asicordx.com" />
+    <network origin="https://example.com" />
+    <network origin="https://github.com" />
+    <network origin="https://baidu.com" />
+    <network origin="https://www.baidu.com" />
+    <network origin="https://en.wikipedia.org" />
   </permissions>
   <docs><![CDATA[站点状态 · Site Status — 你的网站还活着吗，响应快不快？
 
@@ -24,10 +26,10 @@ HTTP 状态码（读得到时）和本机直测延迟。读不到状态码时显
 （可只填域名如 example.com 自动补 https://；内网 IP 如
 192.168.1.1:8080 自动补 http://；也可填完整 URL），最多 8 个
 站点；每行右侧「编辑」改名字/网址，「删除」需再确认一次。
-自带 4 个示例站点，可一键清空示例换成自己的。站点列表只存在
+自带 4 个示例站点（Example 示例、GitHub、百度、Wikipedia），可一键清空示例换成自己的。旧版本已存的示例不会被强制替换，仍在列表里，可清空示例或逐个删除。站点列表只存在
 本机看板存储里，不上传；无需账号和 Key。
 
-权限：.bar 只预声明 3 个示例站域名。添加你自己的站点时，
+权限：.bar 只预声明 4 个示例站域名（百度另含 www 跳转域名）。添加你自己的站点时，
 Metrix.Bar 会弹窗请你授权该站点的网络访问（每个站点一次，
 可在隐私设置里撤销）；检测请求只发往你添加的站点。添加时请在弹窗里允许；若误点取消，
 编辑该站点再保存即可重新授权。多数网站不开放跨域读状态码，
@@ -61,11 +63,14 @@ Setup: tap "+ 添加站点" in the panel and enter a name (optional,
 defaults to the hostname) and a URL (a bare domain like example.com
 gets https://; a LAN address like 192.168.1.1:8080 gets http://;
 full URLs work too), up to 8 sites; 编辑 on a row changes name/URL;
-删除 asks to confirm. Four example sites ship as samples and can be
-cleared in one tap. The list is stored only in this dashboard's
+删除 asks to confirm. Four example sites (Example 示例, GitHub, 百度,
+Wikipedia) ship as samples and can be cleared in one tap. Samples
+stored by older versions are not force-replaced; clear or delete
+them yourself. The list is stored only in this dashboard's
 local storage and never uploaded. No key or account needed.
 
-Permissions: the .bar pre-declares only the three sample origins.
+Permissions: the .bar pre-declares only the four sample origins
+(plus www.baidu.com, Baidu's redirect target).
 When you add your own site, Metrix.Bar prompts you to grant network
 access to that exact site (once per site, revocable in Privacy
 settings); check requests go only to sites you added. Allow the prompt when
@@ -110,10 +115,10 @@ function shouldRun(s, now) {
 function uid() { return "s" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
 function sampleSites() {
   return [
-    {id: uid(), name: "asicordx 主站", url: "https://asicordx.com", sample: true},
-    {id: uid(), name: "开发者工具", url: "https://asicordx.com/dev/", sample: true},
-    {id: uid(), name: "在线工具箱", url: "https://gj.asicordx.com", sample: true},
-    {id: uid(), name: "English tools", url: "https://tool.asicordx.com", sample: true},
+    {id: uid(), name: "Example 示例", url: "https://example.com", sample: true},
+    {id: uid(), name: "GitHub", url: "https://github.com", sample: true},
+    {id: uid(), name: "百度", url: "https://baidu.com", sample: true},
+    {id: uid(), name: "Wikipedia", url: "https://en.wikipedia.org", sample: true},
   ];
 }
 
