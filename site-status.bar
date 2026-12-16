@@ -1,7 +1,7 @@
-<bar protocol-version="0" version="1.0.8" id="site-status" title="Site Status · 站点状态"
+<bar protocol-version="0" version="1.0.9" id="site-status" title="Site Status · 站点状态"
      category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线和本机直测延迟，检测间隔可选（手动/1/5/15/30 分钟，默认 5 分钟），从你的电脑直接检测，可测内网 IP，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites checked directly from your computer on a selectable interval (manual/1/5/15/30 min, default 5), LAN addresses supported."
      license="MIT" refresh="1m" material="solid" open-mode="window" window-style="standard"
-     icon="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDI0IDI0Ij48cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHJ4PSI1IiBmaWxsPSIjMjU2M0VCIi8+PHBhdGggZD0iTTQuNSAxMmgzbDEuOC00LjUgMy40IDkgMS44LTQuNWg1IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=">
+     icon="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cmVjdCB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHJ4PSIxMSIgZmlsbD0iIzI1NjNFQiIvPjxwYXRoIGQ9Ik05IDI0aDZsMy42LTkgNi44IDE4IDMuNi05aDEwIiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=">
   <permissions>
     <network origin="https://example.com" />
     <network origin="https://github.com" />
@@ -96,7 +96,7 @@ const h = (type, props, ...children) =>
 const STORE_KEY = "site-status:v1";
 const TIMEOUT_MS = 10000;
 const MAX_SITES = 8;
-const LOGO = `<svg width="48" height="48" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#2563EB"/><path d="M4.5 12h3l1.8-4.5 3.4 9 1.8-4.5h5" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const LOGO = `<svg width="48" height="48" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="#2563EB"/><path d="M9 24h6l3.6-9 6.8 18 3.6-9h10" fill="none" stroke="#FFFFFF" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const INTERVAL_OPTIONS = [
   {min: 0, label: "手动"}, {min: 1, label: "1分"}, {min: 5, label: "5分"},
   {min: 15, label: "15分"}, {min: 30, label: "30分"},
@@ -328,8 +328,12 @@ function localTime(ts) {
 
 const text = (value, props) => h("Text", {fontSize: 12.5, ...props}, value);
 const caption = (value, props) => text(value, {fontSize: 11, textColor: "textMuted", ...props});
+// ButtonBase renders its children; `label` alone is only the
+// accessibility label and shows no text (that was the blank blue pill).
 const action = (label, onClick, color) =>
-  h("Text", {fontSize: 11, textColor: color || "accent", onClick}, label);
+  h("ButtonBase", {label, paddingX: 8, paddingY: 5, radius: 6, shrink: 0,
+      hover: {background: "surfaceHover"}, pressed: {background: "surfacePressed"}, onClick},
+    h("Text", {fontSize: 12, singleLine: true, textColor: color || "accent"}, label));
 const refreshButton = () => {
   const onClick = () => { void run(); };
   return h("Row", {alignItems: "center", gap: 4, paddingY: 6, paddingX: 12, radius: 8,
@@ -391,10 +395,18 @@ function addForm() {
         h("TextInput", {value: form.url, placeholder: "example.com 或 192.168.1.1:8080",
           onChange: v => { form.url = v; }}))),
     formError ? caption(formError, {textColor: "danger"}) : null,
-    h("Row", {gap: 12, alignItems: "center"},
-      h("ButtonBase", {label: editing ? "保存" : "添加", paddingX: 14, paddingY: 7, radius: 8,
-        background: "accent", textColor: "#FFFFFF", fontSize: 13, fontWeight: 600, onClick: saveSite}),
-      action("取消", () => { showForm = false; editing = null; form = {name: "", url: ""}; formError = ""; $metrix.invalidate(); }, "textMuted")));
+    h("Row", {gap: 10, alignItems: "center"},
+      h("ButtonBase", {label: editing ? "保存并授权" : "添加并授权",
+          paddingX: 20, paddingY: 10, radius: 8, shrink: 0,
+          background: "accent", hover: {background: "accent"},
+          pressed: {background: "accent"}, onClick: saveSite},
+        h("Text", {fontSize: 14, fontWeight: 600, singleLine: true,
+          textColor: "#FFFFFF"}, editing ? "保存并授权" : "添加并授权")),
+      h("ButtonBase", {label: "取消", paddingX: 16, paddingY: 10, radius: 8, shrink: 0,
+          borderWidth: 1, borderColor: "border",
+          hover: {background: "surfaceHover"}, pressed: {background: "surfacePressed"},
+          onClick: () => { showForm = false; editing = null; form = {name: "", url: ""}; formError = ""; $metrix.invalidate(); }},
+        h("Text", {fontSize: 14, singleLine: true, textColor: "textMuted"}, "取消"))));
 }
 
 export default {
