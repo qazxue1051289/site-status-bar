@@ -1,5 +1,5 @@
-<bar protocol-version="0" version="1.0.10" id="site-status" title="Site Status · 站点状态"
-     category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线和本机直测延迟，检测间隔可选（手动/1/5/15/30 分钟，默认 5 分钟），从你的电脑直接检测，可测内网 IP，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites checked directly from your computer on a selectable interval (manual/1/5/15/30 min, default 5), LAN addresses supported."
+<bar protocol-version="0" version="1.0.11" id="site-status" title="Site Status · 站点状态"
+     category="developer" description="站点状态看板：菜单栏一眼看最多 100 个网站是否在线和本机直测延迟，检测间隔可选（手动/1/5/15/30 分钟，默认 5 分钟），从你的电脑直接检测，可测内网 IP，站点列表只存本机。Website uptime monitor for your menu bar: up to 100 sites checked directly from your computer on a selectable interval (manual/1/5/15/30 min, default 5), LAN addresses supported."
      license="MIT" refresh="1m" material="solid" open-mode="window" window-style="frameless"
      icon="ri:pulse-line">
   <permissions>
@@ -24,10 +24,12 @@ HTTP 状态码（读得到时）和本机直测延迟。读不到状态码时显
 
 设置：在面板点「+ 添加站点」，填名字（可空，默认用域名）和网址
 （可只填域名如 example.com 自动补 https://；内网 IP 如
-192.168.1.1:8080 自动补 http://；也可填完整 URL），最多 8 个
+192.168.1.1:8080 自动补 http://；也可填完整 URL），最多 100 个
 站点；每行右侧「编辑」改名字/网址，「删除」需再确认一次。
 自带 4 个示例站点（Example 示例、GitHub、百度、Wikipedia），可一键清空示例换成自己的。旧版本已存的示例不会被强制替换，仍在列表里，可清空示例或逐个删除。站点列表只存在
-本机看板存储里，不上传；无需账号和 Key。
+本机看板存储里，不上传；无需账号和 Key。面板底部可导出 CSV
+（名字,网址）备份，或导入 CSV 批量添加（容错解析、自动去重，
+坏行跳过）；导入的站点未授权时，编辑保存即可逐个授权。
 
 权限：.bar 只预声明 4 个示例站域名（百度另含 www 跳转域名）。添加你自己的站点时，
 Metrix.Bar 会弹窗请你授权该站点的网络访问（每个站点一次，
@@ -62,12 +64,16 @@ failed / bad status) and keep the last good result, marked as such.
 Setup: tap "+ 添加站点" in the panel and enter a name (optional,
 defaults to the hostname) and a URL (a bare domain like example.com
 gets https://; a LAN address like 192.168.1.1:8080 gets http://;
-full URLs work too), up to 8 sites; 编辑 on a row changes name/URL;
+full URLs work too), up to 100 sites; 编辑 on a row changes name/URL;
 删除 asks to confirm. Four example sites (Example 示例, GitHub, 百度,
 Wikipedia) ship as samples and can be cleared in one tap. Samples
 stored by older versions are not force-replaced; clear or delete
 them yourself. The list is stored only in this dashboard's
-local storage and never uploaded. No key or account needed.
+local storage and never uploaded. No key or account needed. Export
+CSV (name,url) from the panel footer to back up, or import CSV to
+add sites in bulk (tolerant parsing, duplicates removed, bad rows
+skipped); imported sites that are not yet authorized can be granted
+one by one via edit + save.
 
 Permissions: the .bar pre-declares only the four sample origins
 (plus www.baidu.com, Baidu's redirect target).
@@ -83,7 +89,7 @@ Notes:
 - Latency covers DNS + connect + first byte from your machine;
   status codes 200-399 count as up.
 - TLS version is not available locally and has been removed.]]></docs>
-  <script apis="match-media localStorage"><![CDATA[
+  <script apis="match-media localStorage dialog"><![CDATA[
 // Site Status · 站点状态 for Metrix.Bar. MIT License.
 // Checks run directly from the user's computer (plain fetch to each
 // site, no third-party API), so LAN addresses work and latency is
@@ -95,7 +101,7 @@ const h = (type, props, ...children) =>
 
 const STORE_KEY = "site-status:v1";
 const TIMEOUT_MS = 10000;
-const MAX_SITES = 8;
+const MAX_SITES = 100; // sanity cap only; checks are local, no quota cost
 const LOGO = `<svg width="48" height="48" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="#2563EB"/><path d="M9 24h6l3.6-9 6.8 18 3.6-9h10" fill="none" stroke="#FFFFFF" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const INTERVAL_OPTIONS = [
   {min: 0, label: "手动"}, {min: 1, label: "1分"}, {min: 5, label: "5分"},
@@ -222,6 +228,10 @@ function normalizeUrl(raw) {
   } catch { return null; }
 }
 
+// Compare URLs ignoring a trailing slash (https://github.com vs
+// https://github.com/ are the same site for de-duplication).
+function urlKey(u) { return String(u || "").replace(/\/$/, ""); }
+
 // Ask Metrix.Bar for network access to a user-added origin.
 // CRITICAL: permissions.request must be invoked synchronously inside
 // the click handler (native user activation) — awaiting anything
@@ -278,7 +288,7 @@ function saveSite() {
 function finishSave(url) {
   const s = loadStore();
   if (!editing && s.sites.length >= MAX_SITES) { formError = "最多 " + MAX_SITES + " 个站点"; $metrix.invalidate(); return; }
-  if (s.sites.some(x => x.url === url && (!editing || x.id !== editing.id))) { formError = "这个站点已经在列表里了"; $metrix.invalidate(); return; }
+  if (s.sites.some(x => urlKey(x.url) === urlKey(url) && (!editing || x.id !== editing.id))) { formError = "这个站点已经在列表里了"; $metrix.invalidate(); return; }
   const name = form.name.trim() || new URL(url).hostname;
   if (editing) {
     if (editing.url !== url) delete s.results[editing.id];
@@ -318,6 +328,98 @@ function clearSamples() {
   s.sites = s.sites.filter(x => !x.sample);
   saveStore();
   $metrix.invalidate();
+}
+
+
+// ---- CSV export / import (one-off, via dialogs; nothing is synced)
+function csvCell(v) {
+  const s = String(v === null || v === undefined ? "" : v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function buildCsv() {
+  const rows = [["名字", "网址"]];
+  for (const site of loadStore().sites) rows.push([site.name, site.url]);
+  return "\uFEFF" + rows.map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+async function exportCsv() {
+  try {
+    const path = await $metrix.showSaveDialog({});
+    if (path === null || path === undefined) return;
+    await $metrix.writeFile(path, buildCsv());
+    try { $metrix.toast("已导出 " + loadStore().sites.length + " 个站点"); } catch {}
+  } catch (e) {
+    try { $metrix.toast("导出失败：" + (e && e.message ? e.message : String(e))); } catch {}
+  }
+}
+// Tolerant CSV parser: BOM, quoted cells, CRLF/LF. Bad rows skipped.
+function parseCsvRows(text) {
+  const rows = [];
+  let row = [], cell = "", inQuotes = false;
+  const s = String(text || "").replace(/^\uFEFF/, "");
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (s[i + 1] === '"') { cell += '"'; i++; }
+        else inQuotes = false;
+      } else cell += c;
+    } else if (c === '"') inQuotes = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && s[i + 1] === "\n") i++;
+      row.push(cell); cell = "";
+      if (row.some(v => v.trim() !== "")) rows.push(row);
+      row = [];
+    } else cell += c;
+  }
+  row.push(cell);
+  if (row.some(v => v.trim() !== "")) rows.push(row);
+  return rows;
+}
+const CSV_HEADER = {名字: "name", 名称: "name", name: "name",
+  网址: "url", 地址: "url", 链接: "url", url: "url", link: "url", site: "url"};
+function importCsvText(text) {
+  const rows = parseCsvRows(text);
+  if (!rows.length) return {added: 0, skipped: 0, dup: 0};
+  const s = loadStore();
+  let cols = null, start = 0;
+  const head = rows[0].map(v => CSV_HEADER[String(v).trim().toLowerCase()] || CSV_HEADER[String(v).trim()] || null);
+  if (head.includes("url")) { cols = head; start = 1; }
+  let added = 0, skipped = 0, dup = 0;
+  for (let r = start; r < rows.length; r++) {
+    const rec = {};
+    // Headerless: one column = url only; two+ = name,url (extra ignored).
+    const rowCols = cols || (rows[r].length >= 2 ? ["name", "url"] : ["url"]);
+    rowCols.forEach((key, i) => { if (key) rec[key] = (rows[r][i] || "").trim(); });
+    const url = normalizeUrl(rec.url || "");
+    if (!url) { skipped++; continue; }
+    if (s.sites.some(x => urlKey(x.url) === urlKey(url))) { dup++; continue; }
+    if (s.sites.length >= MAX_SITES) { skipped++; continue; }
+    const name = (rec.name || "").trim() || new URL(url).hostname;
+    s.sites.push({id: uid(), name, url});
+    added++;
+  }
+  if (added) saveStore();
+  return {added, skipped, dup};
+}
+async function importCsv() {
+  try {
+    const picked = await $metrix.showOpenDialog({});
+    const path = Array.isArray(picked) ? picked[0] : picked;
+    if (!path) return;
+    let text = null;
+    try { const r = await $metrix.readTextFile(path); text = r && typeof r === "object" ? r.data : r; } catch {}
+    if (typeof text !== "string") text = await $metrix.readFile(path);
+    const {added, skipped, dup} = importCsvText(text);
+    try { $metrix.toast("已导入 " + added + " 个站点"
+      + (dup ? "，重复 " + dup + " 个已跳过" : "")
+      + (skipped ? "，跳过 " + skipped + " 行格式不对的" : "")
+      + (added ? "；未授权的编辑保存可授权" : "")); } catch {}
+    $metrix.invalidate();
+    if (added) void run();
+  } catch (e) {
+    try { $metrix.toast("导入失败：" + (e && e.message ? e.message : String(e))); } catch {}
+  }
 }
 
 function localTime(ts) {
@@ -445,7 +547,8 @@ export default {
           refreshButton()),
         intervalChips(),
         s.sites.length
-          ? h("Column", {gap: 2, fillWidth: true}, s.sites.map(siteRow))
+          ? h("Scroll", {maxHeight: 560, minHeight: 0, fillWidth: true},
+              h("Column", {gap: 2, fillWidth: true}, s.sites.map(siteRow)))
           : caption("还没有站点，添加第一个吧。"),
         showForm ? addForm()
           : h("Row", {gap: 12, alignItems: "center"},
@@ -454,7 +557,9 @@ export default {
                 : caption("已达上限 " + MAX_SITES + " 个"),
               s.sites.some(x => x.sample)
                 ? action("清空示例", clearSamples, "textMuted")
-                : null),
+                : null,
+              action("导出 CSV", () => { void exportCsv(); }, "textMuted"),
+              action("导入 CSV", () => { void importCsv(); }, "textMuted")),
         h("Divider", {orientation: "horizontal"}),
         caption("本机直测 · 延迟为本地值 · 间隔可选 · 列表只存本机")),
     };
