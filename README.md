@@ -103,3 +103,5 @@ Install from [Awesome.Metrix.Bar](https://awesome.metrix.bar/) once listed, or d
 ### License
 
 MIT
+
+- **1.0.8**：添加/保存改原生按钮，授权弹窗可正常弹出；面板图标改图片渲染，窗口图标补尺寸
