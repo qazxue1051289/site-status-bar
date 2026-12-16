@@ -1,7 +1,7 @@
-<bar protocol-version="0" version="1.0.9" id="site-status" title="Site Status · 站点状态"
+<bar protocol-version="0" version="1.0.10" id="site-status" title="Site Status · 站点状态"
      category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线和本机直测延迟，检测间隔可选（手动/1/5/15/30 分钟，默认 5 分钟），从你的电脑直接检测，可测内网 IP，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites checked directly from your computer on a selectable interval (manual/1/5/15/30 min, default 5), LAN addresses supported."
-     license="MIT" refresh="1m" material="solid" open-mode="window" window-style="standard"
-     icon="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cmVjdCB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHJ4PSIxMSIgZmlsbD0iIzI1NjNFQiIvPjxwYXRoIGQ9Ik05IDI0aDZsMy42LTkgNi44IDE4IDMuNi05aDEwIiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=">
+     license="MIT" refresh="1m" material="solid" open-mode="window" window-style="frameless"
+     icon="ri:pulse-line">
   <permissions>
     <network origin="https://example.com" />
     <network origin="https://github.com" />
@@ -426,6 +426,7 @@ export default {
     const trayTitle = s.sites.length ? ("站点 " + up + "/" + s.sites.length) : "站点状态";
     return {
       tray: {
+        icon: "data:image/svg+xml," + encodeURIComponent(LOGO),
         title: trayTitle,
         tooltip: trayTitle + (down ? " · " + down + " 个异常" : " · 全部正常"),
         error: down ? down + " 个站点异常" : "",
