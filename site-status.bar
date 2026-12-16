@@ -1,7 +1,7 @@
-<bar protocol-version="0" version="1.0.5" id="site-status" title="Site Status · 站点状态"
-     category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线和本机直测延迟，每 5 分钟从你的电脑直接检测，可测内网 IP，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites checked directly from your computer every 5 minutes, LAN addresses supported."
-     license="MIT" refresh="5m" material="solid"
-     icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTZhMzRhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTJoM2wyLTcgNC0xNCAzIDEwIDMgLTExaDQiLz48L3N2Zz4">
+<bar protocol-version="0" version="1.0.6" id="site-status" title="Site Status · 站点状态"
+     category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线和本机直测延迟，检测间隔可选（手动/1/5/15/30 分钟，默认 5 分钟），从你的电脑直接检测，可测内网 IP，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites checked directly from your computer on a selectable interval (manual/1/5/15/30 min, default 5), LAN addresses supported."
+     license="MIT" refresh="1m" material="solid" open-mode="window" window-style="standard"
+     icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiByeD0iNSIgZmlsbD0iIzI1NjNFQiIvPjxwYXRoIGQ9Ik00LjUgMTJoM2wxLjgtNC41IDMuNCA5IDEuOC00LjVoNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+">
   <permissions>
     <network origin="https://asicordx.com" />
     <network origin="https://gj.asicordx.com" />
@@ -16,7 +16,7 @@
 菜单栏显示在线数，如「站点 4/4」；有站点异常时托盘会标红提醒。
 面板逐个列出每个站点：状态点（绿=正常、红=异常、灰=等待检测）、
 HTTP 状态码（读得到时）和本机直测延迟。读不到状态码时显示
-「可达 · 延迟 Xms」。每 5 分钟自动检测一次，点面板右上角「刷新」
+「可达 · 延迟 Xms」。检测间隔可选：面板里选手动、1、5、15 或 30 分钟（默认 5 分钟），点面板右上角「刷新」
 或托盘菜单「立即检测」可马上测。检测失败会写明原因（超时/连接
 失败/状态码异常），并保留上次结果标注。
 
@@ -51,8 +51,9 @@ The menu bar shows how many of your sites are up, e.g. "站点 4/4",
 and warns when one is down. The panel lists each site with a status
 dot (green = up, red = down, gray = waiting), its HTTP status code
 (when readable) and locally measured latency; when the status code
-cannot be read it shows "可达 · 延迟 Xms" (reachable). Refreshes
-every 5 minutes; tap 刷新 in the panel or 立即检测 in the tray menu
+cannot be read it shows "可达 · 延迟 Xms" (reachable). The check
+interval is selectable in the panel: manual, 1, 5, 15 or 30
+minutes (default 5). Tap 刷新 in the panel or 立即检测 in the tray menu
 to check now. Failures state the reason (timeout / connection
 failed / bad status) and keep the last good result, marked as such.
 
@@ -90,6 +91,21 @@ const h = (type, props, ...children) =>
 const STORE_KEY = "site-status:v1";
 const TIMEOUT_MS = 10000;
 const MAX_SITES = 8;
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#2563EB"/><path d="M4.5 12h3l1.8-4.5 3.4 9 1.8-4.5h5" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const INTERVAL_OPTIONS = [
+  {min: 0, label: "手动"}, {min: 1, label: "1分"}, {min: 5, label: "5分"},
+  {min: 15, label: "15分"}, {min: 30, label: "30分"},
+];
+function intervalMin(s) {
+  const v = s ? s.intervalMin : undefined;
+  return INTERVAL_OPTIONS.some(o => o.min === v) ? v : 5; // old data / invalid -> default 5
+}
+function shouldRun(s, now) {
+  const iv = intervalMin(s);
+  if (iv === 0) return false; // manual only
+  if (!s.checkedAt) return true;
+  return (now == null ? Date.now() : now) - s.checkedAt >= iv * 60000;
+}
 
 function uid() { return "s" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
 function sampleSites() {
@@ -106,9 +122,9 @@ function loadStore() {
   if (store) return store;
   try {
     const data = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    if (data && Array.isArray(data.sites)) { store = data; return store; }
+    if (data && Array.isArray(data.sites)) { store = data; store.intervalMin = intervalMin(store); return store; }
   } catch {}
-  store = {sites: sampleSites(), results: {}, checkedAt: null};
+  store = {sites: sampleSites(), results: {}, checkedAt: null, intervalMin: 5};
   saveStore();
   return store;
 }
@@ -309,6 +325,27 @@ const text = (value, props) => h("Text", {fontSize: 12.5, ...props}, value);
 const caption = (value, props) => text(value, {fontSize: 11, textColor: "textMuted", ...props});
 const action = (label, onClick, color) =>
   h("Text", {fontSize: 11, textColor: color || "accent", onClick}, label);
+const refreshButton = () => {
+  const onClick = () => { void run(); };
+  return h("Row", {alignItems: "center", gap: 4, paddingY: 6, paddingX: 12, radius: 8,
+      background: "surfaceHover", hover: {background: "surfaceHover"}, shrink: 0, onClick},
+    h("Text", {fontSize: 14, fontWeight: 600, textColor: "accent", onClick}, "刷新"));
+};
+function intervalChips() {
+  const s = loadStore();
+  const cur = intervalMin(s);
+  return h("Row", {alignItems: "center", gap: 6},
+    caption("自动检测"),
+    INTERVAL_OPTIONS.map(o => {
+      const selected = o.min === cur;
+      const onClick = () => { s.intervalMin = o.min; saveStore(); $metrix.invalidate(); };
+      return h("Row", {key: o.min, alignItems: "center", paddingY: 4, paddingX: 8, radius: 10,
+          background: selected ? "accent" : "surfaceHover",
+          hover: {background: "surfaceHover"}, shrink: 0, onClick},
+        h("Text", {fontSize: 11, fontWeight: selected ? 700 : 400,
+          textColor: selected ? "#FFFFFF" : "textMuted", onClick}, o.label));
+    }));
+}
 
 function siteRow(site) {
   const r = loadStore().results[site.id];
@@ -356,6 +393,9 @@ function addForm() {
 
 export default {
   async scheduled(env) {
+    // .bar wakes us every 1m; only actually check when the chosen
+    // interval has elapsed since checkedAt (manual = never auto).
+    if (!shouldRun(loadStore())) return;
     await Promise.race([run(), new Promise(r => setTimeout(r, 30000))]);
   },
 
@@ -379,10 +419,12 @@ export default {
       },
       panel: h("Column", {preferredWidth: 396, gap: 8, padding: 12, fillWidth: true},
         h("Row", {alignItems: "center", gap: 6},
+          h("Icon", {svg: LOGO, width: 20, height: 20}),
           text("站点状态", {fontSize: 15, fontWeight: 700}),
           caption(inFlight ? "检测中…" : s.checkedAt ? "更新于 " + localTime(s.checkedAt) : ""),
           h("Spacer", {grow: 1}),
-          action("刷新", () => { void run(); })),
+          refreshButton()),
+        intervalChips(),
         s.sites.length
           ? h("Column", {gap: 2, fillWidth: true}, s.sites.map(siteRow))
           : caption("还没有站点，添加第一个吧。"),
@@ -395,7 +437,7 @@ export default {
                 ? action("清空示例", clearSamples, "textMuted")
                 : null),
         h("Divider", {orientation: "horizontal"}),
-        caption("本机直测 · 延迟为本地值 · 每 5 分钟检测 · 列表只存本机")),
+        caption("本机直测 · 延迟为本地值 · 间隔可选 · 列表只存本机")),
     };
   },
 };

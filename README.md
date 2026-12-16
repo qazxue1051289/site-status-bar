@@ -11,7 +11,7 @@
 
 - 菜单栏显示「站点 4/4」这样的在线数；有站点异常时托盘标红提醒，悬停提示显示异常个数。
 - 面板逐个列出站点：状态点（绿=正常、红=异常、灰=等待检测）、HTTP 状态码（读得到时；读不到显示「可达」）、本机直测延迟，右侧大字显示延迟。检测失败写明原因（超时/连接失败/状态码异常），保留上次结果标注。
-- 每 5 分钟自动检测一次；点面板右上角「刷新」或托盘菜单「立即检测」可马上测。
+- 检测间隔可选：面板里选手动、1、5、15 或 30 分钟（默认 5 分钟）；点面板右上角「刷新」或托盘菜单「立即检测」可马上测。
 
 ## 安装
 
@@ -31,7 +31,7 @@
 
 ## 刷新与菜单栏规则
 
-- 自动刷新：每 **5 分钟**一轮，站点并行检测；面板标题旁显示最近一次更新时间。
+- 自动刷新：间隔可选手动 / 1 / 5 / 15 / 30 分钟（默认 **5 分钟**，存本机），站点并行检测；选手动则只在点「刷新」/「立即检测」时测。面板标题旁显示最近一次更新时间。
 - 菜单栏：`站点 在线数/总数`，如「站点 4/4」；还没添加站点时显示「站点状态」。任一站点异常（状态码不在 200–399，或请求失败）时托盘标红，悬停提示写明异常个数。
 - 托盘菜单：「立即检测」+ 当前站点总数。
 
@@ -46,6 +46,8 @@
 MIT
 
 ---
+
+**v1.0.6**：检测间隔可选（手动/1/5/15/30 分钟，默认 5 分钟）；新图标（蓝底白脉冲）；面板标题旁显示图标，「刷新」按钮加大。
 
 **v1.0.5**：修复新加站点全显示连接失败：授权请求改同步调用（此前先 await 探测丢了用户激活，弹窗没触发）、同时授权 www/裸域（跳转需逐跳授权）、跨域读不到状态码时降级「可达」不再误报失败；网址少后缀时明确提示。
 
@@ -66,7 +68,7 @@ A [Metrix.Bar](https://metrix.bar/) menu-bar dashboard that watches your website
 
 - Menu bar shows the up-count at a glance, e.g. `站点 4/4`, and warns when a site is down; the tooltip says how many are failing.
 - Panel lists each site with a status dot (green = up, red = down, gray = waiting), HTTP status code (when readable; otherwise 可达/reachable) and locally measured latency. Failures state the reason (timeout / connection failed / bad status) and keep the last good result, marked as such.
-- Checks every 5 minutes; tap 刷新 in the panel or 立即检测 in the tray menu to check now.
+- Selectable check interval (manual / 1 / 5 / 15 / 30 minutes, default 5); tap 刷新 in the panel or 立即检测 in the tray menu to check now.
 
 ### Install
 
@@ -86,7 +88,7 @@ Install from [Awesome.Metrix.Bar](https://awesome.metrix.bar/) once listed, or d
 
 ### Refresh & menu-bar rules
 
-- Auto-refresh every **5 minutes**, checking sites in parallel; the panel header shows the last update time.
+- Auto-refresh on a selectable interval — manual / 1 / 5 / 15 / 30 minutes (default **5 minutes**, stored locally) — checking sites in parallel; manual means checks run only when you tap 刷新 / 立即检测. The panel header shows the last update time.
 - Menu bar: `站点 up/total`, e.g. `站点 4/4` (or `站点状态` before you add any site). Any site failing (status outside 200–399, or request error) turns the tray warning on, with the failing count in the tooltip.
 - Tray menu: 立即检测 (check now) plus the current site count.
 
