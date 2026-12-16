@@ -19,7 +19,7 @@
 
 ## 设置
 
-- **添加站点**：面板点「+ 添加站点」，填名字（可空，默认用域名）和网址。网址可只填域名，如 `example.com`，自动补 `https://`；内网 IP 如 `192.168.1.1:8080` 自动补 `http://`；也可以填完整 URL。添加时 Metrix.Bar 会弹窗请你授权访问该站点。最多 **8 个**站点，重复网址会被拒绝。
+- **添加站点**：面板点「+ 添加站点」，填名字（可空，默认用域名）和网址。网址可只填域名，如 `example.com`，自动补 `https://`；内网 IP 如 `192.168.1.1:8080` 自动补 `http://`；也可以填完整 URL。添加时 Metrix.Bar 会弹窗请你授权访问该站点，请点允许；误点取消的话编辑该站点再保存即可重新授权。多数网站不开放跨域读状态码，这类站点显示「可达」属正常。最多 **8 个**站点，重复网址会被拒绝。
 - **删除站点**：每行右侧点「删除」。
 - **示例数据**：自带 4 个示例站点（asicordx 主站、开发者工具、在线工具箱、English tools），行尾标有「示例」，可点「清空示例」一键清掉换成自己的。
 - **数据存储**：站点列表和最近一次检测结果只存在本机看板存储（localStorage）里，不上传到任何服务器。
@@ -47,6 +47,8 @@ MIT
 
 ---
 
+**v1.0.5**：修复新加站点全显示连接失败：授权请求改同步调用（此前先 await 探测丢了用户激活，弹窗没触发）、同时授权 www/裸域（跳转需逐跳授权）、跨域读不到状态码时降级「可达」不再误报失败；网址少后缀时明确提示。
+
 **v1.0.4**：改本机直测，不再依赖 asicordx.com API；支持内网 IP/带端口地址，添加站点时弹窗授权；失败原因明确（超时/连接失败/状态码异常）；示例可一键清空；去掉 TLS 字段。
 
 **v1.0.3**：每行可「编辑」改名字/网址，删除需确认；8 个站点并行检测；检测失败保留上次结果并标注；面板改 solid 材质。
@@ -72,7 +74,7 @@ Install from [Awesome.Metrix.Bar](https://awesome.metrix.bar/) once listed, or d
 
 ### Setup
 
-- **Add a site**: tap "+ 添加站点" in the panel and enter a name (optional, defaults to the hostname) and a URL. A bare domain like `example.com` gets `https://`; a LAN address like `192.168.1.1:8080` gets `http://`; full URLs work too. Metrix.Bar prompts you to grant access to that site. Up to **8 sites**; duplicates are rejected.
+- **Add a site**: tap "+ 添加站点" in the panel and enter a name (optional, defaults to the hostname) and a URL. A bare domain like `example.com` gets `https://`; a LAN address like `192.168.1.1:8080` gets `http://`; full URLs work too. Metrix.Bar prompts you to grant access to that site — allow it; if you cancelled, edit the site and save again to re-authorize. Most sites do not expose their status code cross-origin, so showing reachable is normal. Up to **8 sites**; duplicates are rejected.
 - **Remove a site**: tap 删除 on its row.
 - **Sample data**: ships with four example sites (asicordx 主站, 开发者工具, 在线工具箱, English tools) marked 示例 — clear them in one tap (清空示例) and add your own.
 - **Storage**: your site list and the latest results live only in the dashboard's local storage, never uploaded.

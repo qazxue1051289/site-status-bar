@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.0.4" id="site-status" title="Site Status · 站点状态"
+<bar protocol-version="0" version="1.0.5" id="site-status" title="Site Status · 站点状态"
      category="developer" description="站点状态看板：菜单栏一眼看最多 8 个网站是否在线和本机直测延迟，每 5 分钟从你的电脑直接检测，可测内网 IP，站点列表只存本机。Website uptime monitor for your menu bar: up to 8 sites checked directly from your computer every 5 minutes, LAN addresses supported."
      license="MIT" refresh="5m" material="solid"
      icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTZhMzRhIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgMTJoM2wyLTcgNC0xNCAzIDEwIDMgLTExaDQiLz48L3N2Zz4">
@@ -29,7 +29,9 @@ HTTP 状态码（读得到时）和本机直测延迟。读不到状态码时显
 
 权限：.bar 只预声明 3 个示例站域名。添加你自己的站点时，
 Metrix.Bar 会弹窗请你授权该站点的网络访问（每个站点一次，
-可在隐私设置里撤销）；检测请求只发往你添加的站点。
+可在隐私设置里撤销）；检测请求只发往你添加的站点。添加时请在弹窗里允许；若误点取消，
+编辑该站点再保存即可重新授权。多数网站不开放跨域读状态码，
+这类站点显示「可达」属正常。
 
 注意事项：
 - 这是 HTTP 测活，不是 ICMP ping；只测 HTTP(S) 服务通不通。
@@ -65,7 +67,10 @@ local storage and never uploaded. No key or account needed.
 Permissions: the .bar pre-declares only the three sample origins.
 When you add your own site, Metrix.Bar prompts you to grant network
 access to that exact site (once per site, revocable in Privacy
-settings); check requests go only to sites you added.
+settings); check requests go only to sites you added. Allow the prompt when
+adding; if you cancelled it, edit the site and save again to
+re-authorize. Most sites do not expose their status code
+cross-origin, so showing reachable is normal.
 
 Notes:
 - This is an HTTP check, not ICMP ping; it tests HTTP(S) services.
@@ -118,16 +123,28 @@ let confirmDeleteId = null;
 let form = {name: "", url: ""};
 let formError = "";
 
+async function fetchOnce(url, mode, signal) {
+  return fetch(url, {method: "GET", redirect: "follow", mode, signal});
+}
+
 async function checkSite(site) {
   const started = Date.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    const resp = await fetch(site.url, {method: "GET", redirect: "follow", signal: ctrl.signal});
+    let resp;
+    try {
+      resp = await fetchOnce(site.url, "cors", ctrl.signal);
+    } catch (e) {
+      if ((e && e.name === "AbortError")) throw e;
+      // Most sites send no CORS headers, so a cors-mode fetch rejects
+      // even though the site is up. Retry opaque: success = reachable.
+      resp = await fetchOnce(site.url, "no-cors", ctrl.signal);
+    }
     const latency = Date.now() - started;
     try { if (resp.body && resp.body.cancel) void resp.body.cancel(); } catch {}
     const status = typeof resp.status === "number" && resp.status > 0 ? resp.status : null;
-    if (status == null || resp.type === "opaque") {
+    if (status == null || resp.type === "opaque" || resp.type === "opaqueredirect") {
       // Reachable, but the status code is not readable (e.g. CORS).
       return {ok: true, reachable: true, latency};
     }
@@ -136,7 +153,7 @@ async function checkSite(site) {
   } catch (e) {
     const msg = String(e && e.message || e);
     const timedOut = (e && e.name === "AbortError") || /abort|timeout/i.test(msg);
-    return {ok: false, error: timedOut ? "超时（" + TIMEOUT_MS / 1000 + " 秒无响应）" : "连接失败"};
+    return {ok: false, error: timedOut ? "超时（" + TIMEOUT_MS / 1000 + " 秒无响应）" : "连接失败（未授权或网络不通，编辑保存可重新授权）"};
   } finally {
     clearTimeout(timer);
   }
@@ -184,24 +201,50 @@ function normalizeUrl(raw) {
   } catch { return null; }
 }
 
-// Ask Metrix.Bar for network access to a user-added origin. Must be
-// kicked off synchronously inside the click handler (user activation).
-async function requestOrigin(url) {
+// Ask Metrix.Bar for network access to a user-added origin.
+// CRITICAL: permissions.request must be invoked synchronously inside
+// the click handler (native user activation) — awaiting anything
+// (even caniuse) first loses activation and the prompt never shows.
+// So call it directly, no await before it, and fail closed on error.
+// Also request the www/apex counterpart: every redirect hop needs its
+// own grant (e.g. baidu.com -> www.baidu.com).
+function requestOrigin(url) {
+  const parsed = new URL(url);
+  const hosts = [parsed.hostname];
+  if (!isPrivateHost(parsed.hostname) && !/^\d+\.\d+\.\d+\.\d+$/.test(parsed.hostname)) {
+    hosts.push(parsed.hostname.startsWith("www.")
+      ? parsed.hostname.slice(4) : "www." + parsed.hostname);
+  }
+  const network = hosts.map(host => {
+    const u = new URL(url); u.hostname = host;
+    const grant = {origin: u.toString(), fromURL: true};
+    if (parsed.protocol === "http:" && !isPrivateHost(host)) grant.allowHTTP = true;
+    return grant;
+  });
+  if (typeof $metrix === "undefined" || !$metrix.permissions || !$metrix.permissions.request) {
+    return Promise.resolve(true); // old app without runtime grants
+  }
+  let result;
   try {
-    if (typeof $metrix === "undefined" || !$metrix.caniuse) return true;
-    if (!(await $metrix.caniuse("permissions.request"))) return true;
-    const parsed = new URL(url);
-    const grant = {origin: url, fromURL: true};
-    if (parsed.protocol === "http:" && !isPrivateHost(parsed.hostname)) grant.allowHTTP = true;
-    const {granted} = await $metrix.permissions.request({network: [grant]});
-    return granted !== false;
-  } catch { return true; }
+    result = $metrix.permissions.request({network}); // sync, in activation
+  } catch {
+    return Promise.resolve(false);
+  }
+  return Promise.resolve(result)
+    .then(r => !r || r.granted !== false)
+    .catch(() => false);
 }
 
 function saveSite() {
   const s = loadStore();
   const url = normalizeUrl(form.url);
-  if (!url) { formError = "网址不对，填域名、IP 或完整 URL"; $metrix.invalidate(); return; }
+  if (!url) {
+    const raw = form.url.trim().replace(/^https?:\/\//i, "").split("/")[0];
+    formError = raw && !raw.includes(".") && raw !== "localhost"
+      ? "网址少了后缀，如 " + raw + ".com"
+      : "网址不对，填域名、IP 或完整 URL";
+    $metrix.invalidate(); return;
+  }
   // Fire the permission prompt synchronously inside this click, then
   // finish saving once the user answers.
   const grantPromise = requestOrigin(url);
